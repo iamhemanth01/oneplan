@@ -1,0 +1,12 @@
+/* Tests alerts and notifications. Run: node check-alerts.js */
+var FX = require('./model.js'), AI = require('./ai.js'), P = require('./plan.js'), M = require('./master.js'), N = require('./alerts.js'), bad = 0, n = 0;
+function ok(t, c, x) { n++; if (!c) bad++; console.log((c ? 'PASS  ' : 'FAIL  ') + t + (x !== undefined ? '  (' + x + ')' : '')); }
+function all() { return { heat: AI.fresh('heat'), price: AI.fresh('price'), gap: AI.fresh('gap') }; } function yes(s) { s.done = { kind: 'approve', v: AI.now(s) }; }
+function mine(c, u) { return N.alerts(c, M.user(u)).filter(function (a) { return a.mine; }).map(function (a) { return a.id.split(':')[0]; }).join(); }
+var c = { states: all(), picked: null, sent: false }; ok('Start, regional planner', mine(c, 'regional') === 'heat,gap,price,supply' || mine(c, 'regional') === 'heat,gap,supply,price', mine(c, 'regional')); ok('Start, Spain: only the price rise', mine(c, 'es') === 'price'); ok('Start, Portugal: only the drop', mine(c, 'pt') === 'gap'); ok('Start, Italy: nothing', mine(c, 'it') === ''); ok('Start, supply planner', mine(c, 'supply') === 'supply'); ok('Start, finance: budget', mine(c, 'finance') === 'budget');
+AI.respond({ a: 'promo', v: 50 }, c.states.heat); AI.respond({ a: 'closed', v: 26 }, c.states.gap); ['heat', 'price', 'gap'].forEach(function (i) { yes(c.states[i]); }); ok('All decided: the lead is asked to send', mine(c, 'lead') === 'send', mine(c, 'lead')); ok('On budget: no budget alert', mine(c, 'finance') === ''); c.sent = true; ok('Sent: nothing left for the lead', mine(c, 'lead') === '');
+c.picked = []; ok('No option chosen: high supply alert, and below budget', N.alerts(c, M.user('supply'))[0].sev === 'high' && mine(c, 'finance') === 'budget'); c.picked = null;
+var w = { states: all(), picked: null, sent: false }; AI.respond({ a: 'use', v: 8 }, w.states.heat); w.states.heat.reason = 'x'; yes(w.states.heat); var hid = N.alerts(w, M.user('supply')).filter(function (a) { return /^hidden/.test(a.id); })[0]; ok('A low number that hides a shortage raises an alert', hid && hid.mine && /339K/.test(hid.s), hid && hid.s);
+P.setField('limit', '10'); ok('Follows the rule', !/price/.test(mine({ states: all() }, 'regional'))); P.resetFields();
+var t = JSON.stringify([c, w].map(function (q) { return M.USERS.map(function (u) { return N.alerts(q, u); }); })); ok('No broken text', !/NaN|undefined/.test(t.replace(/"cs":null/g, '')));
+console.log('\n' + (bad ? bad + ' of ' + n + ' FAILED' : 'All ' + n + ' checks passed')); if (bad) process.exitCode = 1;

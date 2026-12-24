@@ -1,0 +1,12 @@
+/* Tests the agent team: status, reactions and log. Run: node check-agents.js */
+var FX = require('./model.js'), AI = require('./ai.js'), P = require('./plan.js'), A = require('./agents.js'), bad = 0, n = 0;
+function ok(t, c, x) { n++; if (!c) bad++; console.log((c ? 'PASS  ' : 'FAIL  ') + t + (x !== undefined ? '  (' + x + ')' : '')); }
+function all() { return { heat: AI.fresh('heat'), price: AI.fresh('price'), gap: AI.fresh('gap') }; } function yes(s) { s.done = { kind: 'approve', v: AI.now(s) }; }
+ok('Order is Analyst, Explainer, Challenger, planner, Sentinel, Orchestrator', A.list.map(function (a) { return a.id; }).join() === 'analyst,explainer,challenger,you,sentinel,orchestrator');
+var s = all(), c = { states: s, picked: null, sent: false, challenges: 0 }, z = A.status(c); ok('At the start: 3 found, 1 question, 3 decisions waiting', z.analyst.t === 'Found 3 changes' && /asks you about 1/.test(z.explainer.t) && z.you.t === '3 decisions waiting' && /^Early look/.test(z.sentinel.t) && /waiting for you/.test(z.orchestrator.t));
+var was = P.supply(s).short; AI.respond({ a: 'promo', v: 50 }, s.heat); yes(s.heat); var r = A.react(c, was); ok('After approving 15%, the Sentinel reports the new gap', /215K units short, was 215K|215K units short/.test(r[0].t) && /1 of 3 decided/.test(r[1].t), r[0].t);
+AI.respond({ a: 'closed', v: 26 }, s.gap); yes(s.price); yes(s.gap); z = A.status(c); ok('At the end: all decided, summary ready', z.you.t === 'All decided' && z.explainer.t === 'Explained all 3' && z.sentinel.t === '215K units short' && /Ready/.test(z.orchestrator.t)); c.sent = true; ok('After sending', A.status(c).orchestrator.t === 'Summary sent');
+var L = A.overnight(all()); ok('Overnight log names agents only, never the planner', L.length === 7 && L.every(function (l) { return A.of(l.who) && l.who !== 'you' && l.d; })); ok('The Challenger answers numbers, the Explainer the rest', A.speaker('target') === 'challenger' && A.speaker('why') === 'explainer' && A.speaker('promo') === 'explainer' && A.speaker('') === 'explainer');
+P.setField('limit', '10'); z = A.status({ states: all(), challenges: 1 }); ok('Follows the rule in master data', z.analyst.t === 'Found 2 changes' && z.challenger.t === 'Challenged 1 number' && A.overnight(all()).length === 6); P.resetFields();
+var text = JSON.stringify([L, A.list, r]); ok('No broken text', !/NaN|undefined|Infinity|null/.test(text));
+console.log('\n' + (bad ? bad + ' of ' + n + ' FAILED' : 'All ' + n + ' checks passed')); if (bad) process.exitCode = 1;

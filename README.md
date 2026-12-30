@@ -17,7 +17,8 @@ Four agents and an orchestrator prepare the work: Change Analyst, Forecast Expla
 - This is a prototype. The company, people, sales and costs are illustrative.
 - It runs in the browser, with no server. A small regression model learns the effect of heat, promotions, prices and store numbers, and its drivers add up exactly to each change.
 - The agents follow built-in rules. An optional Anthropic API key, kept in the browser tab only, helps them understand more ways of saying things.
-- Roles, sending and uploading show how the product would work. They are not connected to other systems.
+- The **Copilot** answers questions about the plan and tests a "what if" on a copy. Built-in rules answer first; with an API key, a language model answers the rest from the plan's facts.
+- **Connected systems (MCP)** in Settings, the pop-up alerts, roles, sending and uploading are mock-ups that show how the product would work. Nothing is connected to another system.
 
 ## Run it
 Open `index.html`. Tests need Node: `for f in check*.js; do node $f; done`

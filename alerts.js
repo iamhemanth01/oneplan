@@ -20,7 +20,7 @@
   }
   // what happened: decisions, and what the agents did by themselves. Chat messages and sign-ins stay in the audit log
   function notices(log) {
-    return log.map(function (l, i) { return { i: i, l: l }; }).filter(function (q) { var t = q.l.t; return q.l.at !== 'Overnight' && (q.l.who === 'you' ? /^(Approved|Rejected|Reopened|Changed|Checked the summary|Gave|Removed the right|Reset|Confirmed a fact|Used the memory)/.test(t) : /^(Rechecked|Updated|Sent|Compared|Remembered)/.test(t)); }).reverse();
+    return log.map(function (l, i) { return { i: i, l: l }; }).filter(function (q) { var t = q.l.t; return q.l.pop || q.l.at !== 'Overnight' && (q.l.who === 'you' ? /^(Approved|Rejected|Reopened|Changed|Checked the summary|Gave|Removed the right|Reset|Confirmed a fact|Used the memory)/.test(t) : /^(Rechecked|Updated|Sent|Compared|Remembered)/.test(t)); }).reverse();
   }
   root.ALERTS = { alerts: alerts, notices: notices };
   if (typeof module !== 'undefined') module.exports = root.ALERTS;

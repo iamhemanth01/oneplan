@@ -216,6 +216,17 @@
     }).then(function (r) { clearTimeout(timer); return r; }, function (e) { clearTimeout(timer); throw e.name === 'AbortError' ? new Error('no answer after 30 seconds') : e instanceof TypeError ? new Error('the service could not be reached') : e; });
   }
 
-  root.AI = { fresh: fresh, calc: calc, now: now, name: name, headline: headline, settled: settled, briefing: briefing, line: line, why: why, parse: parse, respond: respond, EX: EX, LABEL: LABEL, pct: pct, eur: eur, num: num, one: one, live: live, grounded: grounded, cleanKey: cleanKey, solved: solved, degrees: degrees, gapInfo: gapInfo, facts: facts, MODEL: MODEL };
+  // the Copilot's free questions: plain text, from the facts given, and no number that is not in them
+  function chat(q, data, key, plain) {
+    var h = { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' };
+    var body = { model: MODEL, max_tokens: 4000, output_config: { effort: 'low' }, system: 'You are the Copilot of OnePlan, a sales and operations planning tool. Answer in at most five short lines of plain text, without markdown, using only the facts given. Never invent or calculate a number. If the facts do not answer the question, say so.', messages: [{ role: 'user', content: 'Facts:\n' + JSON.stringify(data) + '\n\nQuestion: ' + q }] };
+    if (!plain) { h['anthropic-beta'] = 'server-side-fallback-2026-07-01'; body.fallbacks = 'default'; }
+    return Promise.race([root.fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: h, body: JSON.stringify(body) }), new Promise(function (_, no) { setTimeout(function () { no(new Error('no answer after 30 seconds')); }, 30000); })]).then(function (res) {
+      if (res.status === 400 && !plain) return chat(q, data, key, true);
+      return res.json().catch(function () { return {}; }).then(function (m) { if (!res.ok) throw new Error(problem(res.status, String((m.error && m.error.message) || ''))); if (m.stop_reason !== 'end_turn') throw new Error('the model did not finish its answer'); var t = (m.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('\n').trim(); return t && grounded(t, data, q) ? t : 'I cannot answer that from the data I have.'; });
+    }, function (e) { throw e instanceof TypeError ? new Error('the service could not be reached') : e; });
+  }
+
+  root.AI = { fresh: fresh, calc: calc, now: now, name: name, headline: headline, settled: settled, briefing: briefing, line: line, why: why, parse: parse, respond: respond, EX: EX, LABEL: LABEL, pct: pct, eur: eur, num: num, one: one, live: live, chat: chat, grounded: grounded, cleanKey: cleanKey, solved: solved, degrees: degrees, gapInfo: gapInfo, facts: facts, MODEL: MODEL };
   if (typeof module !== 'undefined') module.exports = root.AI;
 })(typeof window !== 'undefined' ? window : globalThis);

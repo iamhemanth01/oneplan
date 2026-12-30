@@ -40,7 +40,7 @@
             var mu = Math.log(56500 * c.size * s[1]) + F.season * season(w) + .0004 * w + F.truth.temp * temp[ci][w] + F.truth.promo * promo[w] + F.truth.price * price[w] + F.truth.stores * (ls + (closed ? Math.log(.78) : 0));
             var local = R() < .035 ? (R() < .7 ? -.35 : .3) : 0;        // a local event the model cannot see
             if (w >= WEEKS - 3) local = 0;
-            rows.push({ f: f, ci: ci, si: si, w: w, temp: temp[ci][w], promo: promo[w], price: price[w], stores: ls, local: local, y: Math.exp(mu + local + (w >= WEEKS - 3 ? .05 : .17) * N()), eur: s[2] });
+            rows.push({ f: f, ci: ci, si: si, w: w, temp: temp[ci][w], promo: promo[w], price: price[w], stores: ls, local: local, y: Math.exp(mu + local + (closed ? .05 : .17) * N()), eur: s[2] });
           }
         });
       });
@@ -151,19 +151,19 @@
 
   // ---------- past overrides, judged against what then sold ----------
   var overrides = (function () {
-    var R = rng(77), out = [];
+    var R = rng(77), Q = rng(78), out = [];
     Object.keys(FAMILIES).forEach(function (f) {
       var m = fit(byF[f].filter(function (r) { return r.w < 104; }), FAMILIES[f].skus.length);   // a forecast that had not seen the year it is judged on
       byF[f].forEach(function (r) {
-        if (r.w < 104 || r.w >= WEEKS - 3) return; var g = 1, why = '', hot = r.temp >= 2.5, u = R(), v = R();
+        if (r.w < 104) return; if (r.w >= WEEKS - 3) { var f0 = predict(m, r), a = Q(), b = Q(), c = Q(), h0 = r.temp >= 2.5, y0 = h0 && a < .6 ? 'heat' : a < .3 ? 'gut' : '', g0 = y0 === 'heat' ? .8 + .1 * b : y0 ? 1 + (b < .55 ? 1 : -1) * (.1 + .2 * c) : 1; out.push({ f: f, ci: r.ci, si: r.si, w: r.w, hot: h0, why: y0, up: g0 > 1, fc: f0, ov: f0 * g0, y: r.y, r: r, late: true }); return; }   /* the latest weeks: shown in analytics, not yet part of the track record */ var g = 1, why = '', hot = r.temp >= 2.5, u = R(), v = R();
         if (r.local && u < .8) { g = 1 + r.local * .8; why = 'local'; } else if (hot && u < .6) { g = .8 + .1 * v; why = 'heat'; } else if (u < .3) { g = 1 + (v < .55 ? 1 : -1) * (.1 + .2 * R()); why = 'gut'; }
-        var fc = predict(m, r); out.push({ f: f, w: r.w, hot: hot, why: why, up: g > 1, fc: fc, ov: fc * g, y: r.y });
+        var fc = predict(m, r); out.push({ f: f, ci: r.ci, si: r.si, r: r, w: r.w, hot: hot, why: why, up: g > 1, fc: fc, ov: fc * g, y: r.y });
       });
     });
     return out;
   })();
   function record(f, up, hot) {
-    var s = overrides.filter(function (o) { return o.why && o.f === f && o.up === up && (!hot || o.hot); }), worse = s.filter(function (o) { return Math.abs(o.ov - o.y) > Math.abs(o.fc - o.y); }).length;
+    var s = overrides.filter(function (o) { return o.why && !o.late && o.f === f && o.up === up && (!hot || o.hot); }), worse = s.filter(function (o) { return Math.abs(o.ov - o.y) > Math.abs(o.fc - o.y); }).length;
     return { n: s.length, worse: worse };
   }
 
@@ -201,6 +201,6 @@
   function once(fn) { var seen = {}; return function () { var k = JSON.stringify([].slice.call(arguments)); return seen[k] || (seen[k] = fn.apply(null, arguments)); }; }
   evidence = once(evidence); shortfall = once(shortfall); record = once(record); events = once(events);
 
-  root.FX = { CASES: CASES, FAMILIES: FAMILIES, COUNTRIES: COUNTRIES, storesIn: storesIn, rule: rule, active: active, H: H, WEEKS: WEEKS, model: model, rows: rows, explain: explain, week: week, evidence: evidence, hotWeeks: hotWeeks, events: events, shortfall: shortfall, record: record, challenge: challenge, overnight: overnight, avgTemp: avgTemp, roundTo: roundTo, overrides: overrides };
+  root.FX = { predict: predict, CASES: CASES, FAMILIES: FAMILIES, COUNTRIES: COUNTRIES, storesIn: storesIn, rule: rule, active: active, H: H, WEEKS: WEEKS, model: model, rows: rows, explain: explain, week: week, evidence: evidence, hotWeeks: hotWeeks, events: events, shortfall: shortfall, record: record, challenge: challenge, overnight: overnight, avgTemp: avgTemp, roundTo: roundTo, overrides: overrides };
   if (typeof module !== 'undefined') module.exports = root.FX;
 })(typeof window !== 'undefined' ? window : globalThis);

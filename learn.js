@@ -4,7 +4,7 @@
   var FX = root.FX || require('./model.js'), AI = root.AI || require('./ai.js'), P = root.PLAN || require('./plan.js');
   var WEEK = 28;
   // what really happened in week 27
-  var WORLD = { heat: { promoStores: 50, noise: .004 }, price: { noise: .006 }, gap: { closed: 26, noise: -.01 } };
+  var WORLD = { heat: { promoStores: 50, noise: .004 }, price: { noise: 0 }, gap: { closed: 26, noise: -.01 } };
   var NEXT = { f: 'impulse', cs: [0, 1, 2, 3], planned: 200 };       // week 28: the same retailer plans a new promotion
 
   function real(id) {
